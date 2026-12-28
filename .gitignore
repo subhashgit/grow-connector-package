@@ -1,0 +1,37 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+vendor/
+composer.lock
+build/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+.venv/
+.venv*/
+.next/
+.next*/
+
+# Databases & Local Storage
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite*
+.data/
+storage/
+public/uploads/
+
+# Environment & Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Artifacts & OS
+dist-artifacts/
+*.tgz
+*.whl
+*.tar.gz
+.DS_Store
+coverage/

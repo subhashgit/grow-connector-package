@@ -1,0 +1,62 @@
+name: GrowWithAI SDK CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  node-ts-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+
+  php-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: json, openssl, pdo, pdo_sqlite, curl
+      - run: composer validate --strict --working-dir=packages/website-connector-php
+      - run: composer install --no-interaction --working-dir=packages/website-connector-php
+      - run: php packages/website-connector-php/tests/run_tests.php
+      - run: find examples/php examples/laravel -name "*.php" -print0 | xargs -0 -n1 php -l
+
+  python-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s packages/website-connector-python/tests -v
+      - run: python -m pip install ./packages/website-connector-python fastapi django
+      - run: python -m compileall -q examples/fastapi examples/django
+
+  security-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for forbidden env files or leaked keys
+        run: |
+          if find . -maxdepth 4 -name ".env" -o -name ".env.*" | grep -q .; then
+            echo "Forbidden .env file present in repository"
+            exit 1
+          fi
+          if git grep -nE "gwhmac_|gw_cw_|sk_live_|rk_live_|BEGIN RSA PRIVATE KEY" -- ':!.github/workflows/ci.yml'; then
+            echo "Potential secret detected"
+            exit 1
+          fi

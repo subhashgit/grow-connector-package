@@ -1,0 +1,30 @@
+{
+  "name": "@growwithai/website-connector-testing",
+  "version": "1.0.0",
+  "description": "Shared Protocol v1 security, authentication, idempotency, and publishing conformance suite for GrowWithAI Website Connectors.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && echo '{\"type\":\"commonjs\"}' > dist/cjs/package.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@growwithai/website-connector-core": "workspace:*",
+    "@growwithai/website-connector-protocol": "workspace:*"
+  }
+}

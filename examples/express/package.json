@@ -1,0 +1,13 @@
+{
+  "name": "growwithai-example-express",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@growwithai/website-connector": "^1.0.0",
+    "express": "^4.21.2"
+  }
+}
