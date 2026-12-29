@@ -1,6 +1,6 @@
 import dns from "node:dns/promises";
 import net from "node:net";
-import { GWA_MAX_FEATURED_IMAGE_BYTES } from "@growwithai/website-connector-protocol";
+import { GWA_MAX_FEATURED_IMAGE_BYTES } from "@growaimaster/website-connector-protocol";
 
 export class ConnectorMediaError extends Error {
   public readonly statusCode: number;

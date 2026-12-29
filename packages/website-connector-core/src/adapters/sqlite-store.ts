@@ -5,7 +5,7 @@ import type {
   GwaArticlePatchRequest,
   GwaArticleUpsertRequest,
   GwaAsyncOperation,
-} from "@growwithai/website-connector-protocol";
+} from "@growaimaster/website-connector-protocol";
 import { sanitizeSlug } from "../sanitize.js";
 import type {
   ConnectorArticleRecord,
@@ -31,12 +31,33 @@ interface SqliteDbLike {
   close(): void;
 }
 
-function openNodeSqlite(dbPath: string): SqliteDbLike {
-  // Node 22+ `process.getBuiltinModule("node:sqlite")` works identically across both ESM and CJS targets.
+function loadNodeSqliteModule(): {
+  DatabaseSync: new (filePath: string) => SqliteDbLike;
+} {
+  // Node 22.5+ exposes `process.getBuiltinModule("node:sqlite")` without triggering bundler static require analysis.
   const getBuiltin = (process as unknown as { getBuiltinModule?: (id: string) => unknown }).getBuiltinModule;
-  const sqlite = (getBuiltin?.("node:sqlite") || eval("require")("node:sqlite")) as {
-    DatabaseSync: new (filePath: string) => SqliteDbLike;
-  };
+  const builtin = getBuiltin?.("node:sqlite") as
+    | { DatabaseSync?: new (filePath: string) => SqliteDbLike }
+    | undefined;
+  if (builtin?.DatabaseSync) {
+    return { DatabaseSync: builtin.DatabaseSync };
+  }
+  throw new Error(
+    "Built-in `node:sqlite` requires Node.js >= 22.5. On older Node versions, use JsonFileConnectorStore, Prisma, or PostgreSQL."
+  );
+}
+
+export function isNodeSqliteAvailable(): boolean {
+  try {
+    loadNodeSqliteModule();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function openNodeSqlite(dbPath: string): SqliteDbLike {
+  const sqlite = loadNodeSqliteModule();
   if (dbPath !== ":memory:") {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   }
@@ -423,6 +444,13 @@ export class NodeSqliteConnectorStore
       )
       .get(slug);
     return row ? this.mapRow(row) : null;
+  }
+
+  async deleteArticle(externalArticleId: string): Promise<boolean> {
+    const info = this.db
+      .prepare("DELETE FROM gwa_articles WHERE external_article_id = ?")
+      .run(externalArticleId);
+    return info.changes > 0;
   }
 
   close(): void {

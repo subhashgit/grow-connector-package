@@ -5,19 +5,20 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  LEGACY_GWA_BASE_PATH,
   buildCanonicalSigningString,
   GWA_BASE_PATH,
   GWA_PROTOCOL_VERSION,
-} from "@growwithai/website-connector-protocol";
+} from "@growaimaster/website-connector-protocol";
 import {
   assertSafePublicMediaUrl,
   NodeSqliteConnectorStore,
   sanitizeArticleHtml,
   signGwaRequest,
   verifyGwaRequest,
-} from "@growwithai/website-connector-core";
-import { createNodeHttpHandler } from "@growwithai/website-connector";
-import { runProtocolConformanceSuite } from "@growwithai/website-connector-testing";
+} from "@growaimaster/website-connector-core";
+import { createNodeHttpHandler } from "@growaimaster/website-connector";
+import { runProtocolConformanceSuite } from "@growaimaster/website-connector-testing";
 
 const vectorsPath = path.resolve(
   __dirname,
@@ -25,7 +26,7 @@ const vectorsPath = path.resolve(
 );
 const vectors = JSON.parse(fs.readFileSync(vectorsPath, "utf8"));
 
-describe("GrowWithAI Universal Website Connector SDK Standalone Suite", () => {
+describe("GrowAImaster Universal Website Connector SDK Standalone Suite", () => {
   let tmpDir = "";
 
   beforeAll(() => {
@@ -201,8 +202,21 @@ describe("GrowWithAI Universal Website Connector SDK Standalone Suite", () => {
       const failures = report.results.filter((r) => !r.ok).map((r) => `${r.name}: ${r.detail}`);
       expect(failures).toEqual([]);
       expect(report.passed).toBeGreaterThanOrEqual(14);
+      expect(GWA_BASE_PATH).toBe("/api/growaimaster/v1");
+      expect(LEGACY_GWA_BASE_PATH).toBe("/api/growwithai/v1");
       expect(GWA_PROTOCOL_VERSION).toBe("1.0");
       expect(signGwaRequest).toBeTypeOf("function");
+
+      // Backward compatibility: legacy /api/growwithai/v1 path still works seamlessly
+      const legacyReport = await runProtocolConformanceSuite({
+        baseUrl: `http://127.0.0.1:${port}${LEGACY_GWA_BASE_PATH}`,
+        siteId,
+        keyId,
+        signingSecret,
+        secondaryKeyId,
+        secondarySigningSecret,
+      });
+      expect(legacyReport.results.filter((r) => !r.ok)).toEqual([]);
     } finally {
       await new Promise<void>((resolve) => srv.close(() => resolve()));
       store.close();

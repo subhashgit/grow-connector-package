@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
-use GrowWithAI\WebsiteConnector\Adapters\PdoConnectorStore;
-use GrowWithAI\WebsiteConnector\ConnectorRouter;
+use GrowAImaster\WebsiteConnector\Adapters\PdoConnectorStore;
+use GrowAImaster\WebsiteConnector\ConnectorRouter;
 
 function esc(string $v): string
 {
@@ -46,18 +46,18 @@ $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
 $path = parse_url($requestUri, PHP_URL_PATH) ?: '/';
 
-if (str_starts_with($path, '/api/growwithai/v1')) {
+if (str_starts_with($path, '/api/growaimaster/v1') || str_starts_with($path, '/api/growwithai/v1')) {
     $rawBody = in_array($method, ['GET', 'HEAD'], true) ? '' : (file_get_contents('php://input') ?: '');
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
     $res = ConnectorRouter::dispatch($method, $requestUri, getAllRequestHeaders(), $rawBody, [
         'credentials' => [
-            'siteId' => (string) (getenv('GROWWITHAI_SITE_ID') ?: ''),
-            'keyId' => (string) (getenv('GROWWITHAI_KEY_ID') ?: ''),
-            'signingSecret' => (string) (getenv('GROWWITHAI_SIGNING_SECRET') ?: ''),
-            'secondaryKeyId' => getenv('GROWWITHAI_SECONDARY_KEY_ID') ?: null,
-            'secondarySigningSecret' => getenv('GROWWITHAI_SECONDARY_SIGNING_SECRET') ?: null,
-            'secondaryExpiresAt' => getenv('GROWWITHAI_SECONDARY_EXPIRES_AT') ?: null,
+            'siteId' => (string) (getenv('GROWAIMASTER_SITE_ID') ?: getenv('GROWWITHAI_SITE_ID') ?: ''),
+            'keyId' => (string) (getenv('GROWAIMASTER_KEY_ID') ?: getenv('GROWWITHAI_KEY_ID') ?: ''),
+            'signingSecret' => (string) (getenv('GROWAIMASTER_SIGNING_SECRET') ?: getenv('GROWWITHAI_SIGNING_SECRET') ?: ''),
+            'secondaryKeyId' => (getenv('GROWAIMASTER_SECONDARY_KEY_ID') ?: getenv('GROWWITHAI_SECONDARY_KEY_ID')) ?: null,
+            'secondarySigningSecret' => (getenv('GROWAIMASTER_SECONDARY_SIGNING_SECRET') ?: getenv('GROWWITHAI_SECONDARY_SIGNING_SECRET')) ?: null,
+            'secondaryExpiresAt' => (getenv('GROWAIMASTER_SECONDARY_EXPIRES_AT') ?: getenv('GROWWITHAI_SECONDARY_EXPIRES_AT')) ?: null,
         ],
         'adapter' => $store,
         'nonceStore' => $store,
@@ -125,4 +125,4 @@ if (str_starts_with($path, '/blog/') && !str_starts_with($path, '/blog/preview/'
 }
 
 header('Content-Type: text/plain');
-echo 'GrowWithAI PHP Example Ready';
+echo 'GrowAImaster PHP Example Ready';

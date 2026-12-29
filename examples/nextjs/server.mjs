@@ -5,7 +5,7 @@ import {
   NodeSqliteConnectorStore,
   createNextAppRouterHandler,
   loadConnectorCredentialsFromEnv,
-} from "@growwithai/website-connector";
+} from "@growaimaster/website-connector";
 
 function escapeHtml(input) {
   return String(input || "")
@@ -57,7 +57,7 @@ const store = new NodeSqliteConnectorStore({
   mediaPublicPrefix: "/uploads/gwa",
 });
 
-// Exact same Web-Standard Next.js App Router handler used in app/api/growwithai/v1/[[...slug]]/route.ts
+// Exact same Web-Standard Next.js App Router handler used in app/api/growaimaster/v1/[[...slug]]/route.ts
 const nextHandlers = createNextAppRouterHandler({
   credentials,
   adapter: store,
@@ -77,7 +77,7 @@ const server = http.createServer(async (req, res) => {
   const parsed = new URL(urlStr, `http://127.0.0.1:${port}`);
   const pathname = parsed.pathname;
 
-  if (pathname.startsWith("/api/growwithai/v1")) {
+  if (pathname.startsWith("/api/growaimaster/v1") || pathname.startsWith("/api/growwithai/v1")) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const rawBuf = Buffer.concat(chunks);
@@ -140,7 +140,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   res.writeHead(200, { "Content-Type": "text/plain" });
-  res.end("GrowWithAI Next.js Example Ready");
+  res.end("GrowAImaster Next.js Example Ready");
 });
 
 server.listen(port, "127.0.0.1", () => {

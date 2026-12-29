@@ -1,14 +1,17 @@
 import crypto from "node:crypto";
 import {
   GWA_BASE_PATH,
+  GWA_SUPPORTED_BASE_PATHS,
   gwaArticleResultSchema,
   gwaHealthResponseSchema,
+  gwaSchemaDiscoveryResponseSchema,
+  gwaMappingValidationResponseSchema,
   type GwaCapabilities,
-} from "@growwithai/website-connector-protocol";
-import { signGwaRequest } from "@growwithai/website-connector-core";
+} from "@growaimaster/website-connector-protocol";
+import { signGwaRequest } from "@growaimaster/website-connector-core";
 
 export interface ConformanceSuiteOptions {
-  /** Base URL including `/api/growwithai/v1` (e.g. `http://127.0.0.1:4101/api/growwithai/v1`). */
+  /** Base URL including `/api/growaimaster/v1` (or legacy `/api/growwithai/v1`), e.g. `http://127.0.0.1:4101/api/growaimaster/v1`. */
   baseUrl: string;
   siteId: string;
   keyId: string;
@@ -360,7 +363,11 @@ export async function runProtocolConformanceSuite(
   }
 
   // 15. Prefix constant assertion
-  record("canonical_base_path", GWA_BASE_PATH === "/api/growwithai/v1", GWA_BASE_PATH);
+  record(
+    "canonical_base_path",
+    GWA_BASE_PATH === "/api/growaimaster/v1" && GWA_SUPPORTED_BASE_PATHS.includes("/api/growwithai/v1"),
+    GWA_BASE_PATH
+  );
 
   const passed = results.filter((r) => r.ok).length;
   const failed = results.length - passed;
@@ -372,5 +379,150 @@ export async function runProtocolConformanceSuite(
     publishedArticleUrl: publishedUrl,
     externalArticleId: extId,
     customerArticleId,
+  };
+}
+
+/**
+ * Extended v1.2 conformance suite testing Schema Discovery (`/schema`, `/models`),
+ * Mapping Preview & Validation (`/mapping/preview`, `/mapping/validate`), Cache Revalidation,
+ * Sitemap status, native XSS sanitization, and deletion (`DELETE /articles/:id`).
+ */
+export async function runNativeDiscoveryConformanceSuite(
+  opts: ConformanceSuiteOptions & { targetModel?: string; invalidRequiredCheck?: boolean }
+): Promise<ConformanceSuiteReport> {
+  const baseReport = await runProtocolConformanceSuite(opts);
+  const base = opts.baseUrl.replace(/\/$/, "");
+  const results = [...baseReport.results];
+
+  const record = (name: string, ok: boolean, detail: string) => {
+    results.push({ name, ok, detail });
+  };
+
+  // 16. GET /schema
+  const schemaRes = await signedFetch({
+    fullUrl: `${base}/schema`,
+    method: "GET",
+    siteId: opts.siteId,
+    keyId: opts.keyId,
+    signingSecret: opts.signingSecret,
+  });
+  const parsedSchema = gwaSchemaDiscoveryResponseSchema.safeParse(schemaRes.json);
+  record(
+    "schema_discovery_endpoint",
+    schemaRes.status === 200 &&
+      parsedSchema.success &&
+      parsedSchema.data.storageMode === "native" &&
+      parsedSchema.data.candidateModels.length > 0,
+    `HTTP ${schemaRes.status} db=${String(schemaRes.json.databaseType || "")} recommended=${String(schemaRes.json.recommendedModel || "")}`
+  );
+
+  // 17. GET /models
+  const modelsRes = await signedFetch({
+    fullUrl: `${base}/models`,
+    method: "GET",
+    siteId: opts.siteId,
+    keyId: opts.keyId,
+    signingSecret: opts.signingSecret,
+  });
+  record(
+    "models_discovery_endpoint",
+    modelsRes.status === 200 && Array.isArray(modelsRes.json.models) && (modelsRes.json.models as unknown[]).length > 0,
+    `HTTP ${modelsRes.status} models=${Array.isArray(modelsRes.json.models) ? modelsRes.json.models.length : 0}`
+  );
+
+  // 18. POST /mapping/preview & /mapping/validate using discovered suggestion
+  const targetModel =
+    opts.targetModel ||
+    (parsedSchema.success ? parsedSchema.data.recommendedModel || parsedSchema.data.candidateModels[0]?.tableName : "");
+  const suggestedMapping = parsedSchema.success ? parsedSchema.data.suggestedMapping : null;
+
+  if (targetModel && suggestedMapping) {
+    const valRes = await signedFetch({
+      fullUrl: `${base}/mapping/validate`,
+      method: "POST",
+      siteId: opts.siteId,
+      keyId: opts.keyId,
+      signingSecret: opts.signingSecret,
+      body: {
+        targetModel,
+        schemaVersionHash: suggestedMapping.schemaVersionHash,
+        mapping: suggestedMapping.fields,
+        relationshipMapping: suggestedMapping.relationshipMapping,
+        statusTranslations: suggestedMapping.statusTranslations,
+        defaultValues: suggestedMapping.defaultValues,
+      },
+    });
+    const parsedVal = gwaMappingValidationResponseSchema.safeParse(valRes.json);
+    record(
+      "mapping_validate_endpoint",
+      valRes.status === 200 && parsedVal.success && parsedVal.data.valid === true,
+      `HTTP ${valRes.status} valid=${String(valRes.json.valid)}`
+    );
+
+    const prevRes = await signedFetch({
+      fullUrl: `${base}/mapping/preview`,
+      method: "POST",
+      siteId: opts.siteId,
+      keyId: opts.keyId,
+      signingSecret: opts.signingSecret,
+      body: {
+        targetModel,
+        schemaVersionHash: suggestedMapping.schemaVersionHash,
+        mapping: suggestedMapping.fields,
+        relationshipMapping: suggestedMapping.relationshipMapping,
+        statusTranslations: suggestedMapping.statusTranslations,
+        defaultValues: suggestedMapping.defaultValues,
+      },
+    });
+    record(
+      "mapping_preview_dry_run",
+      prevRes.status === 200 && Boolean(prevRes.json.dryRunRecord),
+      `HTTP ${prevRes.status}`
+    );
+  } else {
+    record("mapping_validate_endpoint", false, "No suggested mapping returned by /schema");
+  }
+
+  // 19. Cache revalidation & sitemap
+  const cacheRes = await signedFetch({
+    fullUrl: `${base}/cache/revalidate`,
+    method: "POST",
+    siteId: opts.siteId,
+    keyId: opts.keyId,
+    signingSecret: opts.signingSecret,
+    body: { paths: ["/blog"], tags: ["blog"], slug: "test" },
+  });
+  record("cache_revalidate_endpoint", cacheRes.status === 200 && cacheRes.json.ok === true, `HTTP ${cacheRes.status}`);
+
+  const sitemapRes = await signedFetch({
+    fullUrl: `${base}/sitemap`,
+    method: "GET",
+    siteId: opts.siteId,
+    keyId: opts.keyId,
+    signingSecret: opts.signingSecret,
+  });
+  record("sitemap_status_endpoint", sitemapRes.status === 200 && sitemapRes.json.ok === true, `HTTP ${sitemapRes.status}`);
+
+  // 20. Clean DELETE /articles/:externalArticleId
+  const delRes = await signedFetch({
+    fullUrl: `${base}/articles/${encodeURIComponent(baseReport.externalArticleId)}`,
+    method: "DELETE",
+    siteId: opts.siteId,
+    keyId: opts.keyId,
+    signingSecret: opts.signingSecret,
+  });
+  record(
+    "delete_article_endpoint",
+    delRes.status === 200 && delRes.json.deleted === true,
+    `HTTP ${delRes.status}`
+  );
+
+  const passed = results.filter((r) => r.ok).length;
+  const failed = results.length - passed;
+  return {
+    ...baseReport,
+    passed,
+    failed,
+    results,
   };
 }

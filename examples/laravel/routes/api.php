@@ -1,11 +1,13 @@
 <?php
 
-use GrowWithAI\WebsiteConnector\Laravel\GrowWithAiConnectorController;
-use GrowWithAI\WebsiteConnector\Laravel\GrowWithAiConnectorMiddleware;
+use GrowAImaster\WebsiteConnector\Laravel\GrowAImasterConnectorController;
+use GrowAImaster\WebsiteConnector\Laravel\GrowAImasterConnectorMiddleware;
 use Illuminate\Support\Facades\Route;
 
-// In a full Laravel installation, mount the official service provider + route file:
-Route::prefix('api/growwithai/v1')
-    ->middleware([GrowWithAiConnectorMiddleware::class])
-    ->any('/{any?}', [GrowWithAiConnectorController::class, 'handle'])
-    ->where('any', '.*');
+// Mount primary GrowAImaster Protocol v1 route group + legacy /api/growwithai/v1 alias:
+foreach (['api/growaimaster/v1', 'api/growwithai/v1'] as $prefix) {
+    Route::prefix($prefix)
+        ->middleware([GrowAImasterConnectorMiddleware::class])
+        ->any('/{any?}', [GrowAImasterConnectorController::class, 'handle'])
+        ->where('any', '.*');
+}

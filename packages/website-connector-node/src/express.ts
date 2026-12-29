@@ -1,5 +1,5 @@
-import type { ConnectorConfig } from "@growwithai/website-connector-core";
-import { createConnectorRouter } from "@growwithai/website-connector-core";
+import type { ConnectorConfig } from "@growaimaster/website-connector-core";
+import { createConnectorRouter } from "@growaimaster/website-connector-core";
 
 export interface ExpressLikeRequest {
   method: string;
@@ -40,8 +40,8 @@ function readRawStreamBody(req: ExpressLikeRequest): Promise<Buffer> {
 }
 
 /**
- * Framework-agnostic Express / Node HTTP middleware handling all `/api/growwithai/v1/*` routes.
- * Mount on `app.use('/api/growwithai/v1', createExpressMiddleware(config))` BEFORE global `express.json()`
+ * Framework-agnostic Express / Node HTTP middleware handling `/api/growaimaster/v1/*` and legacy `/api/growwithai/v1/*`.
+ * Mount on `app.use('/api/growaimaster/v1', createExpressMiddleware(config))` BEFORE global `express.json()`
  * OR after `express.json({ verify: (req, _res, buf) => { req.rawBody = buf } })`.
  */
 export function createExpressMiddleware(config: ConnectorConfig) {
@@ -50,7 +50,7 @@ export function createExpressMiddleware(config: ConnectorConfig) {
     framework: config.framework || "express",
   });
 
-  return async function growWithAiExpressHandler(
+  return async function growAImasterExpressHandler(
     req: ExpressLikeRequest,
     res: ExpressLikeResponse,
     next?: (err?: unknown) => void

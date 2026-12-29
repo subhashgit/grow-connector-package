@@ -20,6 +20,7 @@ from growwithai_connector import (
     ConnectorMediaError,
     ConnectorRouter,
     SqliteConnectorStore,
+    SqliteNativeBlogAdapter,
     assert_safe_public_media_url,
     build_canonical_string,
     cli,
@@ -78,8 +79,25 @@ class PythonConnectorTestCase(unittest.TestCase):
         self.tmp_dir.cleanup()
 
     def test_sdk_versions_and_shared_protocol_vectors(self) -> None:
-        self.assertEqual(SDK_VERSION, "1.1.0")
+        self.assertEqual(SDK_VERSION, "2.0.0")
         self.assertEqual(PROTOCOL_VERSION, "1.0")
+        import growaimaster_connector
+        import growwithai_connector
+        self.assertIs(growwithai_connector.ConnectorRouter, growaimaster_connector.ConnectorRouter)
+        self.assertEqual(growaimaster_connector.BASE_PATH, "/api/growaimaster/v1")
+        self.assertEqual(growaimaster_connector.LEGACY_BASE_PATH, "/api/growwithai/v1")
+        new_creds = growaimaster_connector.ConnectorCredentials.from_env({
+            "GROWAIMASTER_SITE_ID": "s_new",
+            "GROWAIMASTER_KEY_ID": "k_new",
+            "GROWAIMASTER_SIGNING_SECRET": "sec_new",
+        })
+        self.assertTrue(new_creds.has_hmac_credentials())
+        old_creds = growwithai_connector.ConnectorCredentials.from_env({
+            "GROWWITHAI_SITE_ID": "s_old",
+            "GROWWITHAI_KEY_ID": "k_old",
+            "GROWWITHAI_SIGNING_SECRET": "sec_old",
+        })
+        self.assertTrue(old_creds.has_hmac_credentials())
         for vc in self.vectors["validCases"]:
             canonical = build_canonical_string(
                 vc["method"],
@@ -134,7 +152,7 @@ class PythonConnectorTestCase(unittest.TestCase):
         st_unconf, _h, body_unconf = empty_router.handle("GET", "/api/growwithai/v1/health", {}, b"")
         self.assertEqual(st_unconf, 503)
         self.assertEqual(body_unconf["error"]["code"], "CREDENTIALS_NOT_CONFIGURED")
-        self.assertEqual(body_unconf["connectorVersion"], "1.1.0")
+        self.assertEqual(body_unconf["connectorVersion"], "2.0.0")
         self.assertFalse(body_unconf["authenticationReady"])
 
         # Create -> PUT update -> DELETE lifecycle & safe media download/serving
@@ -312,11 +330,11 @@ class PythonConnectorTestCase(unittest.TestCase):
         with mock.patch.dict(os.environ, env_patch, clear=False):
             register_growwithai(app)
             openapi_paths = set(app.openapi()["paths"].keys())
-            self.assertIn("/api/growwithai/v1/health", openapi_paths)
-            self.assertIn("/api/growwithai/v1/capabilities", openapi_paths)
-            self.assertIn("/api/growwithai/v1/articles", openapi_paths)
-            self.assertIn("/api/growwithai/v1/articles/{external_article_id}", openapi_paths)
-            self.assertIn("/api/growwithai/v1/media/{filename}", openapi_paths)
+            self.assertIn("/api/growaimaster/v1/health", openapi_paths)
+            self.assertIn("/api/growaimaster/v1/capabilities", openapi_paths)
+            self.assertIn("/api/growaimaster/v1/articles", openapi_paths)
+            self.assertIn("/api/growaimaster/v1/articles/{external_article_id}", openapi_paths)
+            self.assertIn("/api/growaimaster/v1/media/{filename}", openapi_paths)
 
             async def call_asgi(method: str, path: str, headers_dict: dict[str, str], body: bytes = b""):
                 status_holder = [0]
@@ -365,9 +383,23 @@ class PythonConnectorTestCase(unittest.TestCase):
             hsig["host"] = "127.0.0.1:8000"
             st_ok, body_ok = asyncio.run(call_asgi("GET", "/api/growwithai/v1/health", hsig))
             self.assertEqual(st_ok, 200)
-            self.assertEqual(body_ok["connectorVersion"], "1.1.0")
+            self.assertEqual(body_ok["connectorVersion"], "2.0.0")
             self.assertEqual(body_ok["framework"], "fastapi")
             self.assertTrue(body_ok["authenticationReady"])
+
+            # Verify new /api/growaimaster/v1/health route works identically alongside legacy /api/growwithai/v1/health
+            hsig2 = sign_request(
+                "GET",
+                "/api/growaimaster/v1/health",
+                self.creds.site_id,
+                self.creds.key_id,
+                self.creds.signing_secret,
+                nonce="fastapi_asgi_master_h1",
+            )
+            hsig2["host"] = "127.0.0.1:8000"
+            st_ok2, body_ok2 = asyncio.run(call_asgi("GET", "/api/growaimaster/v1/health", hsig2))
+            self.assertEqual(st_ok2, 200)
+            self.assertEqual(body_ok2["connector"], "growaimaster-website-connector")
 
     @unittest.skipUnless(importlib.util.find_spec("flask") is not None, "Flask not installed")
     def test_flask_blueprint_e2e(self) -> None:
@@ -401,7 +433,7 @@ class PythonConnectorTestCase(unittest.TestCase):
             res = client.get("/api/growwithai/v1/health", headers=hsig)
             self.assertEqual(res.status_code, 200)
             payload = res.get_json()
-            self.assertEqual(payload["connectorVersion"], "1.1.0")
+            self.assertEqual(payload["connectorVersion"], "1.2.0")
             self.assertEqual(payload["framework"], "flask")
             self.assertTrue(payload["authenticationReady"])
 
@@ -439,7 +471,159 @@ class PythonConnectorTestCase(unittest.TestCase):
     @unittest.skipUnless(importlib.util.find_spec("django") is not None, "Django not installed")
     def test_django_urlpatterns_zero_arg(self) -> None:
         patterns = create_django_urlpatterns()
-        self.assertEqual(len(patterns), 1)
+        self.assertEqual(len(patterns), 2)
+
+    def test_native_sqlite_discovery_nonstandard_columns_fk_and_validation(self) -> None:
+        import sqlite3
+        native_db = str(Path(self.tmp_dir.name) / "app-native.sqlite")
+        conn = sqlite3.connect(native_db)
+        conn.executescript(
+            """
+            PRAGMA foreign_keys = ON;
+            CREATE TABLE authors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                full_name TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE
+            );
+            CREATE TABLE categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                slug TEXT NOT NULL UNIQUE
+            );
+            CREATE TABLE tags (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                slug TEXT NOT NULL UNIQUE
+            );
+            CREATE TABLE editorial_entries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                headline TEXT NOT NULL,
+                url_slug TEXT NOT NULL UNIQUE,
+                body_html TEXT NOT NULL,
+                summary TEXT,
+                is_published INTEGER NOT NULL DEFAULT 0,
+                required_editorial_code TEXT NOT NULL,
+                author_id INTEGER REFERENCES authors(id),
+                category_id INTEGER REFERENCES categories(id)
+            );
+            CREATE TABLE entry_tags (
+                entry_id INTEGER NOT NULL REFERENCES editorial_entries(id) ON DELETE CASCADE,
+                tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+                PRIMARY KEY (entry_id, tag_id)
+            );
+            """
+        )
+        conn.commit()
+        conn.close()
+
+        native_adapter = SqliteNativeBlogAdapter(
+            db_path=native_db,
+            site_url="https://python-native.example.com",
+            blog_base_path="/journal",
+        )
+        native_router = ConnectorRouter(
+            credentials=self.creds,
+            adapter=native_adapter,
+            nonce_store=native_adapter,
+            framework="python-native",
+            require_https=False,
+            now_sec_fn=lambda: self.fixed_now,
+        )
+
+        # 1. GET /schema discovers editorial_entries cleanly (new /api/growaimaster/v1 path)
+        hsig = sign_request(
+            "GET",
+            "/api/growaimaster/v1/schema",
+            self.creds.site_id,
+            self.creds.key_id,
+            self.creds.signing_secret,
+            timestamp_sec=self.fixed_now,
+            nonce="native_schema_1",
+        )
+        st_s, _, schema_body = native_router.handle("GET", "/api/growaimaster/v1/schema", hsig, b"", protocol="http")
+        self.assertEqual(st_s, 200)
+        self.assertEqual(schema_body["storageMode"], "native")
+        self.assertEqual(schema_body["recommendedModel"], "editorial_entries")
+
+        # 1b. Legacy /api/growwithai/v1/health path continues working seamlessly
+        h_leg = sign_request(
+            "GET",
+            "/api/growwithai/v1/health",
+            self.creds.site_id,
+            self.creds.key_id,
+            self.creds.signing_secret,
+            timestamp_sec=self.fixed_now,
+            nonce="legacy_health_1",
+        )
+        st_leg, _, body_leg = native_router.handle("GET", "/api/growwithai/v1/health", h_leg, b"", protocol="http")
+        self.assertEqual(st_leg, 200)
+        self.assertEqual(body_leg["connector"], "growaimaster-website-connector")
+
+        # 2. Validation fails strictly when required_editorial_code (NOT NULL without default) is unmapped
+        bad_val_raw = json.dumps({
+            "targetModel": "editorial_entries",
+            "mapping": schema_body["suggestedMapping"]["fields"],
+        })
+        vsig_bad = sign_request(
+            "POST",
+            "/api/growwithai/v1/mapping/validate",
+            self.creds.site_id,
+            self.creds.key_id,
+            self.creds.signing_secret,
+            raw_body=bad_val_raw,
+            timestamp_sec=self.fixed_now,
+            nonce="native_val_bad_1",
+        )
+        st_vb, _, body_vb = native_router.handle("POST", "/api/growwithai/v1/mapping/validate", vsig_bad, bad_val_raw, protocol="http")
+        self.assertEqual(st_vb, 422)
+        self.assertIn("required_editorial_code", body_vb["requiredMissing"])
+
+        # 3. Publishing with complete mapping + defaultValue writes straight into editorial_entries + authors + categories + M2M tags
+        full_mapping = dict(schema_body["suggestedMapping"])
+        full_mapping["defaultValues"] = {"required_editorial_code": "AI-ED-2026"}
+        full_mapping["relationshipMapping"] = {
+            "author": {"strategy": "lookup_or_create", "targetTable": "authors", "foreignKeyField": "author_id", "matchField": "email", "defaultAuthorName": "Maya Lin", "defaultAuthorEmail": "maya@example.com"},
+            "category": {"strategy": "lookup_or_create", "targetTable": "categories", "foreignKeyField": "category_id", "matchField": "slug", "defaultCategoryName": "Engineering"},
+            "tags": {"strategy": "many_to_many", "joinTable": "entry_tags", "targetTable": "tags", "localKey": "entry_id", "foreignKey": "tag_id"},
+        }
+        pub_raw = json.dumps({
+            "externalArticleId": "py-nat-001",
+            "title": "Native DB Writing Test",
+            "slug": "native-db-writing-test",
+            "contentHtml": "<h2>Real Table</h2><p>Stored cleanly.</p><script>bad()</script>",
+            "excerpt": "Short summary",
+            "status": "published",
+            "tags": ["Python", "SQLite"],
+            "nativeMapping": full_mapping,
+        })
+        psig = sign_request(
+            "POST",
+            "/api/growwithai/v1/articles",
+            self.creds.site_id,
+            self.creds.key_id,
+            self.creds.signing_secret,
+            raw_body=pub_raw,
+            idempotency_key="idem-py-nat-1",
+            timestamp_sec=self.fixed_now,
+            nonce="native_pub_1",
+        )
+        st_p, _, body_p = native_router.handle("POST", "/api/growwithai/v1/articles", psig, pub_raw, protocol="http")
+        self.assertEqual(st_p, 201)
+        self.assertEqual(body_p["status"], "published")
+
+        # Verify directly inside SQLite tables (author, category, entry, M2M tags)
+        vconn = sqlite3.connect(native_db)
+        row = vconn.execute("SELECT headline, body_html, is_published, required_editorial_code, author_id, category_id FROM editorial_entries").fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row[0], "Native DB Writing Test")
+        self.assertNotIn("<script>", row[1])
+        self.assertEqual(row[2], 1)
+        self.assertEqual(row[3], "AI-ED-2026")
+        self.assertEqual(vconn.execute("SELECT count(*) FROM authors").fetchone()[0], 1)
+        self.assertEqual(vconn.execute("SELECT count(*) FROM categories").fetchone()[0], 1)
+        self.assertEqual(vconn.execute("SELECT count(*) FROM entry_tags").fetchone()[0], 2)
+        vconn.close()
+        native_adapter.close()
 
 
 if __name__ == "__main__":

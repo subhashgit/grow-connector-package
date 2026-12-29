@@ -4,7 +4,7 @@ import type {
   GwaArticleUpsertRequest,
   GwaAsyncOperation,
   GwaCapabilities,
-} from "@growwithai/website-connector-protocol";
+} from "@growaimaster/website-connector-protocol";
 
 export interface ConnectorKeyConfig {
   siteId: string;
@@ -103,8 +103,18 @@ export interface ConnectorDatabaseAdapter {
   ): Promise<ConnectorArticleRecord | null>;
   getArticleStatus(externalArticleId: string): Promise<ConnectorArticleRecord | null>;
   storeFeaturedImage?(input: ConnectorStoredImageInput): Promise<ConnectorStoredImageResult>;
+  deleteArticle?(externalArticleId: string): Promise<boolean>;
   listCapabilities?(): Partial<GwaCapabilities>;
   healthCheck?(): Promise<boolean>;
+  storageMode?: "native" | "connector_fallback";
+  databaseType?: "postgresql" | "mysql" | "mariadb" | "sqlite" | "mongodb" | "custom_orm" | "unknown";
+  ormAdapter?: string;
+  discoverSchema?(): Promise<import("@growaimaster/website-connector-protocol").GwaSchemaDiscoveryResponse>;
+  validateMapping?(req: import("@growaimaster/website-connector-protocol").GwaMappingValidationRequest): Promise<import("@growaimaster/website-connector-protocol").GwaMappingValidationResponse>;
+  previewMapping?(req: import("@growaimaster/website-connector-protocol").GwaMappingValidationRequest): Promise<import("@growaimaster/website-connector-protocol").GwaMappingValidationResponse>;
+  revalidateCache?(req: import("@growaimaster/website-connector-protocol").GwaCacheRevalidateRequest): Promise<import("@growaimaster/website-connector-protocol").GwaCacheRevalidateResponse>;
+  getSitemapStatus?(): Promise<import("@growaimaster/website-connector-protocol").GwaSitemapStatus>;
+  updateSitemap?(entry: { url: string; slug: string; lastModified?: string; action?: "upsert" | "delete" }): Promise<import("@growaimaster/website-connector-protocol").GwaSitemapStatus>;
 }
 
 export interface RateLimiter {
@@ -114,7 +124,7 @@ export interface RateLimiter {
 export interface ConnectorConfig {
   credentials: ConnectorKeyConfig;
   adapter: ConnectorDatabaseAdapter;
-  nonceStore: NonceStore;
+  nonceStore?: NonceStore;
   idempotencyStore?: IdempotencyStore;
   operationStore?: OperationStore;
   rateLimiter?: RateLimiter;
@@ -136,11 +146,20 @@ export interface ConnectorConfig {
   maxFeaturedImageBytes?: number;
   skipMediaFetchSsrfInTests?: boolean;
   customMediaFetcher?: (url: string) => Promise<{ buffer: Buffer; mimeType: string }>;
+  /** Optional local raster media directory served safely from `GET /api/growaimaster/v1/media/:filename` (and legacy `/api/growwithai/v1/media/:filename`). */
+  mediaPublicServeDir?: string;
+  storageMode?: "native" | "connector_fallback";
+  allowConnectorFallback?: boolean;
+  cacheRevalidator?: (req: import("@growaimaster/website-connector-protocol").GwaCacheRevalidateRequest) => Promise<{ revalidatedPaths?: string[]; revalidatedTags?: string[]; message?: string }>;
+  sitemapHandler?: {
+    getStatus?(): Promise<import("@growaimaster/website-connector-protocol").GwaSitemapStatus>;
+    update?(entry: { url: string; slug: string; lastModified?: string; action?: "upsert" | "delete" }): Promise<import("@growaimaster/website-connector-protocol").GwaSitemapStatus>;
+  };
 }
 
 export interface NormalizedHttpRequest {
   method: string;
-  /** Path + optional query string matching exact signed HTTP request URI target, e.g. `/api/growwithai/v1/articles`. */
+  /** Path + optional query string matching exact signed HTTP request URI target, e.g. `/api/growaimaster/v1/articles`. */
   path: string;
   headers: Record<string, string | string[] | undefined>;
   rawBody: string | Buffer;
@@ -151,4 +170,5 @@ export interface NormalizedHttpResponse {
   status: number;
   headers: Record<string, string>;
   body: Record<string, unknown>;
+  binaryBody?: Buffer;
 }

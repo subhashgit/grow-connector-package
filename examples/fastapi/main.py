@@ -7,11 +7,12 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
-from growwithai_connector import (
+from growaimaster_connector import (
     ConnectorCredentials,
     ConnectorRouter,
     SqliteConnectorStore,
     create_fastapi_router,
+    register_growaimaster_fastapi,
 )
 
 PORT = int(os.environ.get("PORT", "4105"))
@@ -27,14 +28,7 @@ store = SqliteConnectorStore(
     media_public_prefix="/uploads/gwa",
 )
 
-credentials = ConnectorCredentials(
-    site_id=os.environ.get("GROWWITHAI_SITE_ID", ""),
-    key_id=os.environ.get("GROWWITHAI_KEY_ID", ""),
-    signing_secret=os.environ.get("GROWWITHAI_SIGNING_SECRET", ""),
-    secondary_key_id=os.environ.get("GROWWITHAI_SECONDARY_KEY_ID") or None,
-    secondary_signing_secret=os.environ.get("GROWWITHAI_SECONDARY_SIGNING_SECRET") or None,
-    secondary_expires_at=os.environ.get("GROWWITHAI_SECONDARY_EXPIRES_AT") or None,
-)
+credentials = ConnectorCredentials.from_env()
 
 connector = ConnectorRouter(
     credentials=credentials,
@@ -47,8 +41,8 @@ connector = ConnectorRouter(
     skip_media_fetch_ssrf_in_tests=os.environ.get("GWA_ALLOW_LOCAL_MEDIA_FETCH", "").lower() == "true",
 )
 
-app = FastAPI(title="GrowWithAI FastAPI Staging Blog")
-app.include_router(create_fastapi_router(connector))
+app = FastAPI(title="GrowAImaster FastAPI Staging Blog")
+register_growaimaster_fastapi(app, connector)
 
 
 @app.get("/uploads/gwa/{filename}")

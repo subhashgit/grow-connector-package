@@ -3,26 +3,33 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "growwithai-website-connector"
-version = "1.1.0"
-description = "Official GrowWithAI Custom Website Connector SDK for Python, FastAPI, Flask, and Django implementing Protocol v1."
+name = "growaimaster-website-connector"
+version = "2.0.0"
+description = "Official GrowAImaster Custom Website Connector SDK for Python, FastAPI, Flask, and Django implementing Protocol v1 with Native Database Discovery."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = []
+
+[project.urls]
+Homepage = "https://growaimaster.com"
+Repository = "https://github.com/subhashgit/grow-connector-package"
 
 [project.optional-dependencies]
 fastapi = ["fastapi>=0.110.0", "pydantic>=2.0.0"]
 flask = ["Flask>=2.3.0"]
 django = ["Django>=4.2"]
 sqlalchemy = ["SQLAlchemy>=2.0"]
-all = ["fastapi>=0.110.0", "pydantic>=2.0.0", "Flask>=2.3.0", "Django>=4.2", "SQLAlchemy>=2.0"]
+mongodb = ["pymongo>=4.6"]
+all = ["fastapi>=0.110.0", "pydantic>=2.0.0", "Flask>=2.3.0", "Django>=4.2", "SQLAlchemy>=2.0", "pymongo>=4.6"]
 
 [project.scripts]
-growwithai-connector = "growwithai_connector.cli:main"
+growaimaster-connector = "growaimaster_connector.cli:main"
+growwithai-connector = "growaimaster_connector.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
+growaimaster_connector = ["py.typed"]
 growwithai_connector = ["py.typed"]

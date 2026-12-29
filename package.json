@@ -1,8 +1,8 @@
 {
-  "name": "growwithai-website-connector-monorepo",
+  "name": "growaimaster-website-connector-monorepo",
   "private": true,
-  "version": "1.0.0",
-  "description": "GrowWithAI Universal Custom Website Connector SDK Ecosystem (Protocol v1, Node/TypeScript, PHP/Laravel, Python/FastAPI/Django).",
+  "version": "2.0.0",
+  "description": "GrowAImaster Universal Custom Website Connector SDK Ecosystem (Protocol v1, Node/TypeScript, PHP/Laravel/Symfony, Python/FastAPI/Flask/Django) — backward-compatible with legacy @growwithai/* packages.",
   "license": "MIT",
   "packageManager": "pnpm@10.33.0",
   "engines": {
@@ -18,10 +18,10 @@
     "pack:sdk": "mkdir -p dist-artifacts && pnpm -r pack --pack-destination ../../dist-artifacts"
   },
   "devDependencies": {
-    "@growwithai/website-connector": "workspace:*",
-    "@growwithai/website-connector-core": "workspace:*",
-    "@growwithai/website-connector-protocol": "workspace:*",
-    "@growwithai/website-connector-testing": "workspace:*",
+    "@growaimaster/website-connector": "workspace:*",
+    "@growaimaster/website-connector-core": "workspace:*",
+    "@growaimaster/website-connector-protocol": "workspace:*",
+    "@growaimaster/website-connector-testing": "workspace:*",
     "@types/node": "^22.13.14",
     "typescript": "6.0.3",
     "vitest": "^3.2.7"

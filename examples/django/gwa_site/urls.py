@@ -6,7 +6,7 @@ from pathlib import Path
 
 from django.http import FileResponse, Http404, HttpResponse
 from django.urls import path
-from growwithai_connector import (
+from growaimaster_connector import (
     ConnectorCredentials,
     ConnectorRouter,
     SqliteConnectorStore,
@@ -27,14 +27,7 @@ store = SqliteConnectorStore(
     media_public_prefix="/uploads/gwa",
 )
 
-credentials = ConnectorCredentials(
-    site_id=os.environ.get("GROWWITHAI_SITE_ID", ""),
-    key_id=os.environ.get("GROWWITHAI_KEY_ID", ""),
-    signing_secret=os.environ.get("GROWWITHAI_SIGNING_SECRET", ""),
-    secondary_key_id=os.environ.get("GROWWITHAI_SECONDARY_KEY_ID") or None,
-    secondary_signing_secret=os.environ.get("GROWWITHAI_SECONDARY_SIGNING_SECRET") or None,
-    secondary_expires_at=os.environ.get("GROWWITHAI_SECONDARY_EXPIRES_AT") or None,
-)
+credentials = ConnectorCredentials.from_env()
 
 connector = ConnectorRouter(
     credentials=credentials,

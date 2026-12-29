@@ -1,6 +1,6 @@
 {
-  "name": "growwithai/example-laravel",
-  "description": "Laravel staging blog application integrated via growwithai/website-connector LaravelEloquentAdapter and SQLite.",
+  "name": "growaimaster/example-laravel",
+  "description": "Laravel staging blog application integrated via growaimaster/website-connector LaravelEloquentAdapter and SQLite.",
   "type": "project",
   "repositories": [
     {
@@ -10,7 +10,7 @@
   ],
   "require": {
     "php": ">=8.1",
-    "growwithai/website-connector": "*"
+    "growaimaster/website-connector": "*"
   },
   "minimum-stability": "dev",
   "prefer-stable": true

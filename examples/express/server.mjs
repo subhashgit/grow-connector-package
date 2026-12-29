@@ -5,7 +5,7 @@ import {
   NodeSqliteConnectorStore,
   createExpressMiddleware,
   loadConnectorCredentialsFromEnv,
-} from "@growwithai/website-connector";
+} from "@growaimaster/website-connector";
 
 function escapeHtml(input) {
   return String(input || "")
@@ -64,9 +64,10 @@ const store = new NodeSqliteConnectorStore({
 const app = express();
 app.set("trust proxy", true);
 
-// Mount official GrowWithAI Protocol v1 middleware BEFORE body parsers so raw body bytes remain intact.
+// Mount official GrowAImaster Protocol v1 middleware BEFORE body parsers so raw body bytes remain intact.
+// Mounts both primary /api/growaimaster/v1 and legacy /api/growwithai/v1 for zero-downtime migration.
 app.use(
-  "/api/growwithai/v1",
+  ["/api/growaimaster/v1", "/api/growwithai/v1"],
   createExpressMiddleware({
     credentials,
     adapter: store,

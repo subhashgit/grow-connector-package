@@ -3,8 +3,15 @@ import { z } from "zod";
 export const GWA_PROTOCOL_VERSION = "1.0" as const;
 export const GWA_PAYLOAD_SCHEMA_VERSION = "2026-01" as const;
 export const GWA_MIN_SUPPORTED_SDK_VERSION = "1.0.0" as const;
-export const GWA_CURRENT_SDK_VERSION = "1.0.0" as const;
-export const GWA_BASE_PATH = "/api/growwithai/v1" as const;
+export const GWA_CURRENT_SDK_VERSION = "2.0.0" as const;
+export const GWA_BASE_PATH = "/api/growaimaster/v1" as const;
+export const LEGACY_GWA_BASE_PATH = "/api/growwithai/v1" as const;
+export const GWA_SUPPORTED_BASE_PATHS = [
+  "/api/growaimaster/v1",
+  "/api/growwithai/v1",
+] as const;
+export const GWA_CONNECTOR_NAME = "growaimaster-website-connector" as const;
+export const LEGACY_GWA_CONNECTOR_NAME = "growwithai-website-connector" as const;
 
 export const GWA_HEADERS = {
   SITE_ID: "x-gwa-site-id",
@@ -40,7 +47,7 @@ export type GwaCapabilities = z.infer<typeof gwaCapabilitiesSchema>;
 export const gwaHealthResponseSchema = z.object({
   ok: z.boolean(),
   status: z.enum(["healthy", "degraded", "error"]),
-  connector: z.literal("growwithai-website-connector"),
+  connector: z.enum(["growaimaster-website-connector", "growwithai-website-connector"]),
   connectorVersion: z.string().min(1),
   protocolVersion: z.string().min(1),
   schemaVersion: z.string().optional(),
@@ -178,6 +185,237 @@ export interface GwaCanonicalSignatureInput {
   contentSha256: string;
   idempotencyKey?: string | null;
 }
+
+export const gwaStorageModeSchema = z.enum(["native", "connector_fallback"]);
+export type GwaStorageMode = z.infer<typeof gwaStorageModeSchema>;
+
+export const gwaDatabaseTypeSchema = z.enum([
+  "postgresql",
+  "mysql",
+  "mariadb",
+  "sqlite",
+  "mongodb",
+  "custom_orm",
+  "unknown",
+]);
+export type GwaDatabaseType = z.infer<typeof gwaDatabaseTypeSchema>;
+
+export const gwaSchemaForeignKeySchema = z.object({
+  targetTable: z.string().min(1),
+  targetColumn: z.string().min(1),
+  relationType: z
+    .enum(["many_to_one", "one_to_one", "one_to_many", "many_to_many"])
+    .optional(),
+  labelColumnCandidates: z.array(z.string()).optional(),
+});
+
+export const gwaSchemaFieldSchema = z.object({
+  name: z.string().min(1),
+  dbColumn: z.string().optional(),
+  dataType: z.string().min(1),
+  rawType: z.string().optional(),
+  nullable: z.boolean().default(true),
+  hasDefault: z.boolean().default(false),
+  defaultValue: z.unknown().optional(),
+  isPrimaryKey: z.boolean().optional(),
+  isUnique: z.boolean().optional(),
+  maxLength: z.number().int().positive().nullable().optional(),
+  enumValues: z.array(z.string()).optional(),
+  foreignKey: gwaSchemaForeignKeySchema.nullable().optional(),
+});
+export type GwaSchemaField = z.infer<typeof gwaSchemaFieldSchema>;
+
+export const gwaSchemaRelationshipSchema = z.object({
+  name: z.string().min(1),
+  relationType: z.enum(["belongsTo", "hasMany", "belongsToMany", "embedded"]),
+  localField: z.string().min(1),
+  targetModel: z.string().min(1),
+  targetTable: z.string().min(1),
+  foreignKeyColumn: z.string().optional(),
+  joinTable: z.string().optional(),
+  targetFields: z.array(z.string()).optional(),
+});
+export type GwaSchemaRelationship = z.infer<typeof gwaSchemaRelationshipSchema>;
+
+export const gwaSchemaModelSchema = z.object({
+  name: z.string().min(1),
+  tableName: z.string().min(1),
+  schemaName: z.string().optional(),
+  ormModelName: z.string().optional(),
+  confidenceScore: z.number().min(0).max(100),
+  matchedSignals: z.array(z.string()).default([]),
+  rowCountEstimate: z.number().int().nonnegative().nullable().optional(),
+  fields: z.array(gwaSchemaFieldSchema).default([]),
+  relationships: z.array(gwaSchemaRelationshipSchema).default([]),
+});
+export type GwaSchemaModel = z.infer<typeof gwaSchemaModelSchema>;
+
+export const gwaFieldMappingEntrySchema = z.object({
+  targetField: z.string().min(1),
+  transform: z
+    .enum([
+      "direct",
+      "html_to_markdown",
+      "markdown_to_html",
+      "json_stringify",
+      "slugify",
+      "array_join",
+      "lookup_or_create",
+      "boolean_flag",
+    ])
+    .default("direct"),
+  defaultValue: z.unknown().optional(),
+  confidence: z.number().min(0).max(100).optional(),
+  source: z.enum(["auto", "manual"]).optional(),
+});
+export type GwaFieldMappingEntry = z.infer<typeof gwaFieldMappingEntrySchema>;
+
+export const gwaRelationshipMappingSchema = z
+  .object({
+    author: z
+      .object({
+        strategy: z.enum(["fixed_id", "lookup_or_create", "embedded_object", "text_column", "none"]),
+        targetTable: z.string().optional(),
+        foreignKeyField: z.string().optional(),
+        matchField: z.string().optional(),
+        defaultAuthorId: z.union([z.string(), z.number()]).optional(),
+        defaultAuthorName: z.string().optional(),
+        defaultAuthorEmail: z.string().optional(),
+        payloadFields: z.record(z.string()).optional(),
+      })
+      .optional(),
+    category: z
+      .object({
+        strategy: z.enum([
+          "fixed_id",
+          "lookup_or_create",
+          "join_table",
+          "string_array",
+          "text_column",
+          "none",
+        ]),
+        targetTable: z.string().optional(),
+        foreignKeyField: z.string().optional(),
+        joinTable: z.string().optional(),
+        matchField: z.string().optional(),
+        defaultCategoryId: z.union([z.string(), z.number()]).optional(),
+        defaultCategoryName: z.string().optional(),
+        allowCreate: z.boolean().optional(),
+      })
+      .optional(),
+    tags: z
+      .object({
+        strategy: z.enum(["many_to_many", "string_array", "comma_separated", "json_array", "none"]),
+        targetTable: z.string().optional(),
+        joinTable: z.string().optional(),
+        localKey: z.string().optional(),
+        foreignKey: z.string().optional(),
+        tagNameField: z.string().optional(),
+        tagSlugField: z.string().optional(),
+        allowCreate: z.boolean().optional(),
+      })
+      .optional(),
+    featuredImage: z
+      .object({
+        strategy: z.enum(["url_column", "media_table_fk", "embedded_json", "none"]),
+        urlField: z.string().optional(),
+        altField: z.string().optional(),
+        mediaTable: z.string().optional(),
+        foreignKeyField: z.string().optional(),
+      })
+      .optional(),
+    customMetadata: z.record(z.unknown()).optional(),
+  })
+  .passthrough();
+export type GwaRelationshipMapping = z.infer<typeof gwaRelationshipMappingSchema>;
+
+export const gwaFieldMappingConfigSchema = z.object({
+  mappingMode: z.enum(["auto", "manual"]).default("auto"),
+  targetModel: z.string().min(1),
+  targetTable: z.string().min(1),
+  schemaVersionHash: z.string().min(1),
+  confidenceScore: z.number().min(0).max(100).optional(),
+  fields: z.record(gwaFieldMappingEntrySchema),
+  statusTranslations: z.record(z.unknown()).optional(),
+  defaultValues: z.record(z.unknown()).optional(),
+  relationshipMapping: gwaRelationshipMappingSchema.optional(),
+});
+export type GwaFieldMappingConfig = z.infer<typeof gwaFieldMappingConfigSchema>;
+
+export const gwaSchemaDiscoveryResponseSchema = z.object({
+  ok: z.boolean(),
+  storageMode: gwaStorageModeSchema,
+  databaseType: gwaDatabaseTypeSchema,
+  ormAdapter: z.string().nullable().optional(),
+  schemaVersionHash: z.string().min(1),
+  candidateModels: z.array(gwaSchemaModelSchema),
+  recommendedModel: z.string().nullable().optional(),
+  suggestedMapping: gwaFieldMappingConfigSchema.nullable().optional(),
+  suggestedRelationships: gwaRelationshipMappingSchema.optional(),
+  suggestedStatusTranslations: z.record(z.unknown()).optional(),
+  discoveredAt: z.string(),
+});
+export type GwaSchemaDiscoveryResponse = z.infer<typeof gwaSchemaDiscoveryResponseSchema>;
+
+export const gwaMappingValidationRequestSchema = z.object({
+  targetModel: z.string().min(1),
+  schemaVersionHash: z.string().optional(),
+  mapping: z.record(z.union([z.string(), gwaFieldMappingEntrySchema])),
+  relationshipMapping: gwaRelationshipMappingSchema.optional(),
+  statusTranslations: z.record(z.unknown()).optional(),
+  defaultValues: z.record(z.unknown()).optional(),
+  sampleArticle: z.record(z.unknown()).optional(),
+});
+export type GwaMappingValidationRequest = z.infer<typeof gwaMappingValidationRequestSchema>;
+
+export const gwaMappingValidationResponseSchema = z.object({
+  ok: z.boolean(),
+  valid: z.boolean(),
+  targetModel: z.string(),
+  schemaVersionHash: z.string(),
+  driftDetected: z.boolean().default(false),
+  requiredMissing: z.array(z.string()).default([]),
+  typeMismatches: z
+    .array(
+      z.object({
+        targetField: z.string(),
+        expectedType: z.string(),
+        actualType: z.string(),
+        reason: z.string(),
+      })
+    )
+    .default([]),
+  fkIssues: z.array(z.string()).default([]),
+  errors: z.array(z.string()).default([]),
+  warnings: z.array(z.string()).default([]),
+  dryRunRecord: z.record(z.unknown()).optional(),
+  dryRunRelationalOps: z.array(z.record(z.unknown())).optional(),
+});
+export type GwaMappingValidationResponse = z.infer<typeof gwaMappingValidationResponseSchema>;
+
+export const gwaCacheRevalidateRequestSchema = z.object({
+  paths: z.array(z.string()).default([]),
+  tags: z.array(z.string()).default([]),
+  slug: z.string().optional(),
+});
+export type GwaCacheRevalidateRequest = z.infer<typeof gwaCacheRevalidateRequestSchema>;
+
+export const gwaCacheRevalidateResponseSchema = z.object({
+  ok: z.boolean(),
+  revalidatedPaths: z.array(z.string()).default([]),
+  revalidatedTags: z.array(z.string()).default([]),
+  message: z.string().optional(),
+});
+export type GwaCacheRevalidateResponse = z.infer<typeof gwaCacheRevalidateResponseSchema>;
+
+export const gwaSitemapStatusSchema = z.object({
+  ok: z.boolean(),
+  supported: z.boolean(),
+  sitemapUrl: z.string().nullable().optional(),
+  totalUrls: z.number().int().nonnegative().optional(),
+  lastUpdatedAt: z.string().nullable().optional(),
+});
+export type GwaSitemapStatus = z.infer<typeof gwaSitemapStatusSchema>;
 
 /**
  * Exact canonical newline-delimited string shared identically by Node/TS, PHP, and Python SDKs.

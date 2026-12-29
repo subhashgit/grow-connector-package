@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           PKG_DIR="packages/website-connector-python"
-          for required_file in pyproject.toml README.md LICENSE src/growwithai_connector/__init__.py; do
+          for required_file in pyproject.toml README.md LICENSE src/growaimaster_connector/__init__.py; do
             if [ ! -f "${PKG_DIR}/${required_file}" ]; then
               echo "Missing required file: ${PKG_DIR}/${required_file}"
               exit 1
@@ -89,7 +89,7 @@ jobs:
         run: |
           python -m venv /tmp/verify-wheel-venv
           /tmp/verify-wheel-venv/bin/pip install --quiet packages/website-connector-python/dist/*.whl
-          /tmp/verify-wheel-venv/bin/python -c "import growwithai_connector; assert growwithai_connector.SDK_VERSION == '${{ steps.meta.outputs.package_version }}'"
+          /tmp/verify-wheel-venv/bin/python -c "import growaimaster_connector, growwithai_connector; assert growaimaster_connector.SDK_VERSION == '${{ steps.meta.outputs.package_version }}' and growwithai_connector.SDK_VERSION == '${{ steps.meta.outputs.package_version }}'"
           rm -rf /tmp/verify-wheel-venv
 
       - name: Upload built distributions

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { getConnectorStore } from "../../lib/connector.mjs";
+import { listPublishedArticles } from "@growaimaster/website-connector/next";
 
 export const dynamic = "force-dynamic";
 
 export default function BlogIndexPage() {
-  const articles = getConnectorStore().listPublicArticles();
+  const articles = listPublishedArticles();
   return (
     <main style={{ maxWidth: 760, margin: "2rem auto", fontFamily: "system-ui, sans-serif", padding: "0 1rem" }}>
       <h1>Next.js Connector Blog</h1>

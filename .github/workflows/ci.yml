@@ -1,4 +1,4 @@
-name: GrowWithAI SDK CI
+name: GrowAImaster SDK CI
 
 on:
   push:
@@ -56,7 +56,7 @@ jobs:
             echo "Forbidden .env file present in repository"
             exit 1
           fi
-          if git grep -nE "gwhmac_|gw_cw_|sk_live_|rk_live_|BEGIN RSA PRIVATE KEY" -- ':!.github/workflows/ci.yml'; then
+          if git grep -nE "gwhmac_|gw_cw_|sk_live_|rk_live_|BEGIN RSA PRIVATE KEY" -- ':!.github/workflows/ci.yml' ':!packages/website-connector-protocol/vectors/protocol-v1-vectors.json' ':!*fixtures/protocol-v1-vectors.json'; then
             echo "Potential secret detected"
             exit 1
           fi

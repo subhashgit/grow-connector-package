@@ -1,8 +1,9 @@
 {
-  "name": "growwithai/website-connector",
-  "description": "Official GrowWithAI Custom Website Connector SDK for PHP and Laravel implementing Protocol v1.",
+  "name": "growaimaster/website-connector",
+  "description": "Official GrowAImaster Custom Website Connector SDK for PHP, Laravel, and Symfony implementing Protocol v1 with Native Database Discovery.",
   "type": "library",
   "license": "MIT",
+  "homepage": "https://growaimaster.com",
   "require": {
     "php": ">=8.1",
     "ext-json": "*",
@@ -10,14 +11,17 @@
     "ext-pdo": "*"
   },
   "autoload": {
+    "files": [
+      "src/compat.php"
+    ],
     "psr-4": {
-      "GrowWithAI\\WebsiteConnector\\": "src/"
+      "GrowAImaster\\WebsiteConnector\\": "src/"
     }
   },
   "extra": {
     "laravel": {
       "providers": [
-        "GrowWithAI\\WebsiteConnector\\Laravel\\GrowWithAiConnectorServiceProvider"
+        "GrowAImaster\\WebsiteConnector\\Laravel\\GrowAImasterConnectorServiceProvider"
       ]
     }
   },

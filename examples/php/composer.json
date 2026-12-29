@@ -1,6 +1,6 @@
 {
-  "name": "growwithai/example-php",
-  "description": "Generic PHP 8+ staging website powered by growwithai/website-connector and PDO SQLite.",
+  "name": "growaimaster/example-php",
+  "description": "Generic PHP 8+ staging website powered by growaimaster/website-connector and PDO SQLite.",
   "type": "project",
   "repositories": [
     {
@@ -10,7 +10,7 @@
   ],
   "require": {
     "php": ">=8.1",
-    "growwithai/website-connector": "*"
+    "growaimaster/website-connector": "*"
   },
   "minimum-stability": "dev",
   "prefer-stable": true

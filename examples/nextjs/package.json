@@ -1,7 +1,7 @@
 {
-  "name": "growwithai-example-nextjs",
+  "name": "growaimaster-example-nextjs",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "next dev -p 4101",
@@ -10,9 +10,12 @@
     "staging": "node server.mjs"
   },
   "dependencies": {
-    "@growwithai/website-connector": "^1.0.0",
+    "@growaimaster/website-connector": "^2.0.0",
     "next": "^15.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "typescript": "5.8.2"
   }
 }

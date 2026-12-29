@@ -1,2 +1,2 @@
-growwithai-website-connector>=1.0.0
+growaimaster-website-connector>=2.0.0
 Django>=4.2

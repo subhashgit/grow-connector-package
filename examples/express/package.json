@@ -1,13 +1,13 @@
 {
-  "name": "growwithai-example-express",
+  "name": "growaimaster-example-express",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "start": "node server.mjs"
   },
   "dependencies": {
-    "@growwithai/website-connector": "^1.0.0",
+    "@growaimaster/website-connector": "^2.0.0",
     "express": "^4.21.2"
   }
 }

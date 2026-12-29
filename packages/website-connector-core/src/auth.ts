@@ -5,7 +5,7 @@ import {
   GWA_MAX_REQUEST_BODY_BYTES,
   GWA_MAX_TIMESTAMP_SKEW_SECONDS,
   GWA_NONCE_TTL_SECONDS,
-} from "@growwithai/website-connector-protocol";
+} from "@growaimaster/website-connector-protocol";
 import type { ConnectorKeyConfig, NonceStore, RateLimiter } from "./types.js";
 
 export class ConnectorAuthError extends Error {
@@ -187,7 +187,7 @@ export async function verifyGwaRequest(params: {
   rawBody: string | Buffer;
   protocol?: string;
   credentials: ConnectorKeyConfig;
-  nonceStore: NonceStore;
+  nonceStore?: NonceStore;
   rateLimiter?: RateLimiter;
   requireHttps?: boolean;
   allowEphemeralNonceStore?: boolean;
@@ -216,6 +216,13 @@ export async function verifyGwaRequest(params: {
     );
   }
 
+  if (!params.nonceStore) {
+    throw new ConnectorAuthError(
+      "NONCE_STORE_NOT_CONFIGURED",
+      "A NonceStore is required to validate signed requests.",
+      500
+    );
+  }
   const isEphemeralStore = Boolean((params.nonceStore as { isEphemeral?: boolean }).isEphemeral);
   if (
     process.env.NODE_ENV === "production" &&
@@ -234,7 +241,7 @@ export async function verifyGwaRequest(params: {
     const forwardedProto = (hdrs["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
     const proto = (forwardedProto || params.protocol || "").replace(/:$/, "").toLowerCase();
     if (proto && proto !== "https") {
-      throw new ConnectorAuthError("HTTPS_REQUIRED", "GrowWithAI Connector requires HTTPS in production.", 403);
+      throw new ConnectorAuthError("HTTPS_REQUIRED", "GrowAImaster Connector requires HTTPS in production.", 403);
     }
   }
 
@@ -247,6 +254,24 @@ export async function verifyGwaRequest(params: {
         429
       );
     }
+  }
+
+  // If credentials are completely missing on the customer server, fail explicitly with HTTP 503
+  // (never reveal partial env values) so GrowAImaster can distinguish missing credentials from bad keys.
+  const hasHmacServerCreds = Boolean(
+    params.credentials.siteId?.trim() &&
+      params.credentials.keyId?.trim() &&
+      params.credentials.signingSecret?.trim()
+  );
+  const hasBearerServerCred = Boolean(
+    params.credentials.siteId?.trim() && params.credentials.bearerToken?.trim()
+  );
+  if (!hasHmacServerCreds && !hasBearerServerCred) {
+    throw new ConnectorAuthError(
+      "CREDENTIALS_NOT_CONFIGURED",
+      "GrowAImaster Connector route is active, but server environment variables (GROWAIMASTER_SITE_ID, GROWAIMASTER_KEY_ID, GROWAIMASTER_SIGNING_SECRET, or legacy GROWWITHAI_* variables) are not configured.",
+      503
+    );
   }
 
   // Support optional Bearer compatibility mode ONLY if explicitly configured and no X-GWA-Signature supplied

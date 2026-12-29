@@ -1,8 +1,14 @@
 {
-  "name": "@growwithai/website-connector-testing",
-  "version": "1.0.0",
-  "description": "Shared Protocol v1 security, authentication, idempotency, and publishing conformance suite for GrowWithAI Website Connectors.",
+  "name": "@growaimaster/website-connector-testing",
+  "version": "2.0.0",
+  "description": "Shared Protocol v1 security, authentication, idempotency, and publishing conformance suite for GrowAImaster Website Connectors.",
   "license": "MIT",
+  "homepage": "https://growaimaster.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/subhashgit/grow-connector-package.git",
+    "directory": "packages/website-connector-testing"
+  },
   "type": "module",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
@@ -19,12 +25,16 @@
     "README.md",
     "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && echo '{\"type\":\"commonjs\"}' > dist/cjs/package.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@growwithai/website-connector-core": "workspace:*",
-    "@growwithai/website-connector-protocol": "workspace:*"
+    "@growaimaster/website-connector-core": "workspace:*",
+    "@growaimaster/website-connector-protocol": "workspace:*"
   }
 }

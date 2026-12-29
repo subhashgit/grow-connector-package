@@ -267,3 +267,140 @@ export function createCustomDatabaseAdapter(
 ): ConnectorDatabaseAdapter {
   return implementation;
 }
+
+/**
+ * Converts a Prisma Client DMMF datamodel (`Prisma.dmmf.datamodel.models`) into normalized
+ * Protocol v1.2 `GwaSchemaModel[]` definitions for automatic blog table discovery & mapping.
+ */
+export function prismaDmmfToGwaModels(
+  models: Array<{
+    name: string;
+    dbName?: string | null;
+    fields: Array<{
+      name: string;
+      dbName?: string | null;
+      type: string;
+      kind?: string;
+      isRequired?: boolean;
+      hasDefaultValue?: boolean;
+      isId?: boolean;
+      isUnique?: boolean;
+      isList?: boolean;
+      relationFromFields?: string[];
+      relationToFields?: string[];
+    }>;
+  }>
+): Array<import("@growaimaster/website-connector-protocol").GwaSchemaModel> {
+  return models.map((m) => {
+    const tableName = m.dbName || m.name;
+    const fields: Array<import("@growaimaster/website-connector-protocol").GwaSchemaField> = [];
+    const relationships: Array<import("@growaimaster/website-connector-protocol").GwaSchemaRelationship> = [];
+    for (const f of m.fields) {
+      if (f.kind === "object") {
+        if (f.relationFromFields && f.relationFromFields.length > 0) {
+          relationships.push({
+            name: f.name,
+            relationType: "belongsTo",
+            localField: f.relationFromFields[0]!,
+            targetModel: f.type,
+            targetTable: f.type,
+            foreignKeyColumn: f.relationFromFields[0],
+          });
+        }
+        continue;
+      }
+      const lt = f.type.toLowerCase();
+      const canonical =
+        lt === "int" || lt === "bigint"
+          ? "integer"
+          : lt === "float" || lt === "decimal"
+            ? "float"
+            : lt === "boolean"
+              ? "boolean"
+              : lt === "datetime"
+                ? "datetime"
+                : lt === "json"
+                  ? "json"
+                  : f.isList
+                    ? "array"
+                    : "string";
+      fields.push({
+        name: f.name,
+        dbColumn: f.dbName || f.name,
+        dataType: canonical,
+        rawType: f.type,
+        nullable: f.isRequired === false,
+        hasDefault: Boolean(f.hasDefaultValue),
+        isPrimaryKey: Boolean(f.isId),
+        isUnique: Boolean(f.isUnique || f.isId),
+      });
+    }
+    return {
+      name: m.name,
+      tableName,
+      ormModelName: m.name,
+      confidenceScore: 0,
+      matchedSignals: ["prisma_dmmf"],
+      fields,
+      relationships,
+    };
+  });
+}
+
+/**
+ * Converts Drizzle ORM table objects (`{ posts, authors, categories }`) into normalized
+ * Protocol v1.2 `GwaSchemaModel[]` definitions without touching customer migrations.
+ */
+export function drizzleTablesToGwaModels(
+  schemaMap: Record<string, unknown>
+): Array<import("@growaimaster/website-connector-protocol").GwaSchemaModel> {
+  const models: Array<import("@growaimaster/website-connector-protocol").GwaSchemaModel> = [];
+  const symName = Symbol.for("drizzle:Name");
+  const symCols = Symbol.for("drizzle:Columns");
+  for (const [exportKey, val] of Object.entries(schemaMap)) {
+    if (!val || typeof val !== "object") continue;
+    const obj = val as Record<string | symbol, unknown>;
+    const tableName = (obj[symName] as string | undefined) || (obj._ && typeof obj._ === "object" ? ((obj._ as { name?: string }).name) : undefined);
+    const colsObj =
+      (obj[symCols] as Record<string, Record<string, unknown>> | undefined) ||
+      (obj as Record<string, Record<string, unknown>>);
+    if (!tableName || !colsObj || typeof colsObj !== "object") continue;
+    const fields: Array<import("@growaimaster/website-connector-protocol").GwaSchemaField> = [];
+    for (const [colKey, colDef] of Object.entries(colsObj)) {
+      if (!colDef || typeof colDef !== "object" || !("name" in colDef)) continue;
+      const dtRaw = String(colDef.dataType || colDef.columnType || "string");
+      fields.push({
+        name: colKey,
+        dbColumn: String(colDef.name || colKey),
+        dataType: dtRaw.includes("boolean")
+          ? "boolean"
+          : dtRaw.includes("number")
+            ? "integer"
+            : dtRaw.includes("date")
+              ? "datetime"
+              : dtRaw.includes("json")
+                ? "json"
+                : dtRaw.includes("array")
+                  ? "array"
+                  : "string",
+        rawType: String(colDef.columnType || dtRaw),
+        nullable: !Boolean(colDef.notNull),
+        hasDefault: Boolean(colDef.hasDefault),
+        isPrimaryKey: Boolean(colDef.primary),
+        isUnique: Boolean(colDef.isUnique || colDef.primary),
+      });
+    }
+    if (fields.length > 0) {
+      models.push({
+        name: exportKey,
+        tableName,
+        ormModelName: exportKey,
+        confidenceScore: 0,
+        matchedSignals: ["drizzle_schema"],
+        fields,
+        relationships: [],
+      });
+    }
+  }
+  return models;
+}

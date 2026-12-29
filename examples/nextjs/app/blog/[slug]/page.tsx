@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getConnectorStore } from "../../../lib/connector.mjs";
+import { getPublishedArticleBySlug } from "@growaimaster/website-connector/next";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const article = getConnectorStore().getPublicArticleBySlug(slug);
+  const article = getPublishedArticleBySlug(slug);
   if (!article) return { title: "Article Not Found" };
   return {
     title: article.seoTitle || article.title,
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function BlogArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const article = getConnectorStore().getPublicArticleBySlug(slug);
+  const article = getPublishedArticleBySlug(slug);
   if (!article) notFound();
   return (
     <main style={{ maxWidth: 760, margin: "2rem auto", fontFamily: "system-ui, sans-serif", padding: "0 1rem" }}>
