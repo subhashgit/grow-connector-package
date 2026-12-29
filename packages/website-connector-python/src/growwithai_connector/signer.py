@@ -11,7 +11,7 @@ from typing import Dict, List, Mapping, Optional, Protocol
 
 PROTOCOL_VERSION = "1.0"
 SCHEMA_VERSION = "2026-01"
-SDK_VERSION = "1.0.0"
+SDK_VERSION = "1.1.0"
 BASE_PATH = "/api/growwithai/v1"
 MAX_SKEW_SECONDS = 300
 NONCE_TTL_SECONDS = 600
@@ -49,11 +49,24 @@ class ConnectorCredentials:
             bearer_token=env.get("GROWWITHAI_API_KEY", "").strip() or None,
         )
 
+    def has_hmac_credentials(self) -> bool:
+        return bool(self.site_id.strip() and self.key_id.strip() and self.signing_secret.strip())
+
+    def has_bearer_credential(self) -> bool:
+        return bool(self.site_id.strip() and (self.bearer_token or "").strip())
+
 
 class NonceStore(Protocol):
     is_ephemeral: bool
 
-    def reserve_nonce(self, site_id: str, nonce: str, timestamp_sec: int, ttl_seconds: int = NONCE_TTL_SECONDS, now_sec: Optional[int] = None) -> bool:
+    def reserve_nonce(
+        self,
+        site_id: str,
+        nonce: str,
+        timestamp_sec: int,
+        ttl_seconds: int = NONCE_TTL_SECONDS,
+        now_sec: Optional[int] = None,
+    ) -> bool:
         ...
 
 
@@ -140,12 +153,24 @@ def verify_request(
     if require_https and effective_proto and effective_proto != "https":
         raise ConnectorAuthError("HTTPS_REQUIRED", "GrowWithAI Connector requires HTTPS.", 403)
 
+    # Distinguish active route missing server env credentials from invalid/mismatched credentials
+    if not credentials.has_hmac_credentials() and not credentials.has_bearer_credential():
+        raise ConnectorAuthError(
+            "CREDENTIALS_NOT_CONFIGURED",
+            "GrowWithAI Connector route is active, but server environment variables "
+            "(GROWWITHAI_SITE_ID, GROWWITHAI_KEY_ID, GROWWITHAI_SIGNING_SECRET) are not configured.",
+            503,
+        )
+
     sig_header = norm.get("x-gwa-signature", "")
     auth_header = norm.get("authorization", "")
     if not sig_header and auth_header.startswith("Bearer ") and credentials.bearer_token:
         token = auth_header[7:].strip()
         if not hmac.compare_digest(token, credentials.bearer_token):
             raise ConnectorAuthError("INVALID_BEARER_TOKEN", "Invalid Bearer token.", 401)
+        header_site = norm.get("x-gwa-site-id", "")
+        if header_site and not hmac.compare_digest(header_site, credentials.site_id):
+            raise ConnectorAuthError("SITE_ID_MISMATCH", "Site ID mismatch.", 401)
         return {
             "authMode": "bearer",
             "siteId": credentials.site_id,
@@ -176,8 +201,11 @@ def verify_request(
     if len(nonce) < 8 or len(nonce) > 160:
         raise ConnectorAuthError("INVALID_NONCE", "Missing or invalid X-GWA-Nonce.", 401)
 
+    if len(sha_header) != 64 or any(c not in "0123456789abcdef" for c in sha_header):
+        raise ConnectorAuthError("INVALID_CONTENT_HASH", "Missing or malformed X-GWA-Content-SHA256.", 401)
+
     actual_sha = compute_content_sha256(body_bytes)
-    if len(sha_header) != 64 or not hmac.compare_digest(actual_sha, sha_header):
+    if not hmac.compare_digest(actual_sha, sha_header):
         raise ConnectorAuthError("BODY_HASH_MISMATCH", "X-GWA-Content-SHA256 mismatch.", 401)
 
     provided_hex = sig_header[3:].lower() if sig_header.lower().startswith("v1=") else sig_header.lower()

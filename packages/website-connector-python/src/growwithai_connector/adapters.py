@@ -329,6 +329,19 @@ class SqliteConnectorStore:
             ).fetchone()
             return self._map_row(row) if row else None
 
+    def delete_article(self, external_article_id: str) -> bool:
+        with self._lock:
+            cur = self._conn.execute(
+                "DELETE FROM gwa_articles WHERE external_article_id = ?",
+                (external_article_id,),
+            )
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
 
 class CustomCallbackAdapter:
     """Thin adapter wrapper for custom Django ORM or SQLAlchemy repositories."""
@@ -339,12 +352,15 @@ class CustomCallbackAdapter:
         find_fn: Callable[[str], Optional[Dict[str, Any]]],
         create_fn: Callable[[Dict[str, Any]], Dict[str, Any]],
         update_fn: Callable[[str, Dict[str, Any]], Optional[Dict[str, Any]]],
+        delete_fn: Optional[Callable[[str], bool]] = None,
         health_fn: Optional[Callable[[], bool]] = None,
         store_image_fn: Optional[Callable[..., str]] = None,
     ) -> None:
         self.find_article_by_external_id = find_fn
         self.create_article = create_fn
         self.update_article = update_fn
+        if delete_fn is not None:
+            self.delete_article = delete_fn
         self.health_check = health_fn or (lambda: True)
         self.store_featured_image = store_image_fn
 
