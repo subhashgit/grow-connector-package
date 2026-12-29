@@ -36,7 +36,12 @@ from growwithai_connector import (
     sign_request,
 )
 
-VECTORS_PATH = Path(__file__).resolve().parents[2] / "website-connector-protocol" / "vectors" / "protocol-v1-vectors.json"
+MONOREPO_VECTORS = Path(__file__).resolve().parents[2] / "website-connector-protocol" / "vectors" / "protocol-v1-vectors.json"
+VECTORS_PATH = (
+    MONOREPO_VECTORS
+    if MONOREPO_VECTORS.is_file()
+    else Path(__file__).resolve().parent / "fixtures" / "protocol-v1-vectors.json"
+)
 TINY_PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
 )
@@ -79,7 +84,7 @@ class PythonConnectorTestCase(unittest.TestCase):
         self.tmp_dir.cleanup()
 
     def test_sdk_versions_and_shared_protocol_vectors(self) -> None:
-        self.assertEqual(SDK_VERSION, "2.0.0")
+        self.assertEqual(SDK_VERSION, "1.0.0")
         self.assertEqual(PROTOCOL_VERSION, "1.0")
         import growaimaster_connector
         import growwithai_connector
@@ -152,7 +157,7 @@ class PythonConnectorTestCase(unittest.TestCase):
         st_unconf, _h, body_unconf = empty_router.handle("GET", "/api/growwithai/v1/health", {}, b"")
         self.assertEqual(st_unconf, 503)
         self.assertEqual(body_unconf["error"]["code"], "CREDENTIALS_NOT_CONFIGURED")
-        self.assertEqual(body_unconf["connectorVersion"], "2.0.0")
+        self.assertEqual(body_unconf["connectorVersion"], "1.0.0")
         self.assertFalse(body_unconf["authenticationReady"])
 
         # Create -> PUT update -> DELETE lifecycle & safe media download/serving
@@ -383,7 +388,7 @@ class PythonConnectorTestCase(unittest.TestCase):
             hsig["host"] = "127.0.0.1:8000"
             st_ok, body_ok = asyncio.run(call_asgi("GET", "/api/growwithai/v1/health", hsig))
             self.assertEqual(st_ok, 200)
-            self.assertEqual(body_ok["connectorVersion"], "2.0.0")
+            self.assertEqual(body_ok["connectorVersion"], "1.0.0")
             self.assertEqual(body_ok["framework"], "fastapi")
             self.assertTrue(body_ok["authenticationReady"])
 
@@ -433,7 +438,7 @@ class PythonConnectorTestCase(unittest.TestCase):
             res = client.get("/api/growwithai/v1/health", headers=hsig)
             self.assertEqual(res.status_code, 200)
             payload = res.get_json()
-            self.assertEqual(payload["connectorVersion"], "1.2.0")
+            self.assertEqual(payload["connectorVersion"], "1.0.0")
             self.assertEqual(payload["framework"], "flask")
             self.assertTrue(payload["authenticationReady"])
 

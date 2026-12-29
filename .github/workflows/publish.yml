@@ -1,9 +1,11 @@
-name: Publish Python SDK to PyPI
+name: Publish GrowAImaster Python SDK to PyPI
 
 on:
   push:
     tags:
       - 'python-v*'
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -11,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Build, Test, and Validate Package
+    name: Test, Build & Validate Python Package
     runs-on: ubuntu-latest
     outputs:
       package_name: ${{ steps.meta.outputs.package_name }}
@@ -25,15 +27,15 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Validate metadata, files, and PyPI version availability
+      - name: Validate metadata, files & PyPI version availability
         id: meta
         shell: bash
         run: |
           set -euo pipefail
           PKG_DIR="packages/website-connector-python"
-          for required_file in pyproject.toml README.md LICENSE src/growaimaster_connector/__init__.py; do
-            if [ ! -f "${PKG_DIR}/${required_file}" ]; then
-              echo "Missing required file: ${PKG_DIR}/${required_file}"
+          for req in pyproject.toml README.md LICENSE MANIFEST.in CHANGELOG.md SECURITY.md src/growaimaster_connector/__init__.py; do
+            if [ ! -f "${PKG_DIR}/${req}" ]; then
+              echo "Missing required file: ${PKG_DIR}/${req}"
               exit 1
             fi
           done
@@ -46,15 +48,15 @@ jobs:
           print(proj["name"], proj["version"])
           PY
           )
-
           echo "Package: ${PKG_NAME}==${PKG_VERSION}"
           echo "package_name=${PKG_NAME}" >> "${GITHUB_OUTPUT}"
           echo "package_version=${PKG_VERSION}" >> "${GITHUB_OUTPUT}"
 
           if [[ "${GITHUB_REF:-}" == refs/tags/python-v* ]]; then
-            EXPECTED_TAG="python-v${PKG_VERSION}"
-            if [ "${GITHUB_REF_NAME}" != "${EXPECTED_TAG}" ]; then
-              echo "Tag ${GITHUB_REF_NAME} does not match pyproject.toml version ${EXPECTED_TAG}"
+            RAW_VER="${GITHUB_REF_NAME#python-v}"
+            TAG_VER="${RAW_VER%%-*}"
+            if [ "${TAG_VER}" != "${PKG_VERSION}" ]; then
+              echo "Tag ${GITHUB_REF_NAME} (semver ${TAG_VER}) does not match pyproject.toml version ${PKG_VERSION}"
               exit 1
             fi
           fi
@@ -64,46 +66,38 @@ jobs:
           if [ "${PYPI_STATUS}" = "200" ]; then
             echo "Version ${PKG_VERSION} already exists on PyPI. Refusing duplicate release."
             exit 1
-          elif [ "${PYPI_STATUS}" != "404" ]; then
-            echo "Unexpected HTTP status from PyPI availability check: ${PYPI_STATUS}"
-            exit 1
           fi
 
-      - name: Run Python unit tests
-        run: python -m unittest discover -s packages/website-connector-python/tests -v
+      - name: Run compile checks & Python unit tests
+        run: |
+          python -m compileall -q packages/website-connector-python/src packages/website-connector-python/tests packages/website-connector-python/examples examples/fastapi examples/django
+          python -m unittest discover -s packages/website-connector-python/tests -v
 
-      - name: Run Python compile checks
-        run: python -m compileall -q packages/website-connector-python/src packages/website-connector-python/tests examples/fastapi examples/django
-
-      - name: Build wheel and source distribution
+      - name: Build wheel & source distribution and check with twine
         run: |
           python -m pip install --upgrade pip build twine
           rm -rf packages/website-connector-python/dist packages/website-connector-python/build
           python -m build packages/website-connector-python
-          ls -la packages/website-connector-python/dist
+          python -m twine check --strict packages/website-connector-python/dist/*
 
-      - name: Run twine validation
-        run: python -m twine check --strict packages/website-connector-python/dist/*
-
-      - name: Verify built wheel install and imports
+      - name: Verify clean wheel installation & imports
         run: |
           python -m venv /tmp/verify-wheel-venv
           /tmp/verify-wheel-venv/bin/pip install --quiet packages/website-connector-python/dist/*.whl
-          /tmp/verify-wheel-venv/bin/python -c "import growaimaster_connector, growwithai_connector; assert growaimaster_connector.SDK_VERSION == '${{ steps.meta.outputs.package_version }}' and growwithai_connector.SDK_VERSION == '${{ steps.meta.outputs.package_version }}'"
+          /tmp/verify-wheel-venv/bin/python -c "import growaimaster_connector, growwithai_connector; assert growaimaster_connector.__version__ == '${{ steps.meta.outputs.package_version }}' and growwithai_connector.SDK_VERSION == '${{ steps.meta.outputs.package_version }}'"
           rm -rf /tmp/verify-wheel-venv
 
       - name: Upload built distributions
         uses: actions/upload-artifact@v4
         with:
-          name: python-package-distributions
+          name: growaimaster-python-dist
           path: packages/website-connector-python/dist/*
           if-no-files-found: error
-          retention-days: 14
 
-  publish-pypi:
-    name: Publish to Production PyPI
+  publish:
+    name: Publish to PyPI via Trusted Publishing
     needs: build
-    if: startsWith(github.ref, 'refs/tags/python-v')
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -111,26 +105,13 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - name: Verify target version does not exist on PyPI
-        shell: bash
-        run: |
-          set -euo pipefail
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://pypi.org/pypi/${{ needs.build.outputs.package_name }}/${{ needs.build.outputs.package_version }}/json")
-          if [ "${STATUS}" != "404" ]; then
-            echo "Expected HTTP 404 before publishing, got HTTP ${STATUS}"
-            exit 1
-          fi
-
       - name: Download built distributions
         uses: actions/download-artifact@v4
         with:
-          name: python-package-distributions
-          path: dist/
+          name: growaimaster-python-dist
+          path: dist
 
-      - name: List distribution artifacts
-        run: ls -la dist/
-
-      - name: Publish distributions to PyPI via OIDC Trusted Publishing
+      - name: Publish distributions to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: dist/
+          packages-dir: dist

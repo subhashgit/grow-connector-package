@@ -1,14 +1,12 @@
 from .adapters import CustomCallbackAdapter, SqliteConnectorStore
-from .native_schema import (
-    DjangoOrmNativeBlogAdapter,
-    MongoNativeBlogAdapter,
-    SqlAlchemyNativeBlogAdapter,
-    SqliteNativeBlogAdapter,
-    build_and_validate_native_payload,
-    compute_schema_version_hash,
-    score_and_rank_blog_models,
-    suggest_field_mapping,
+from .auth import (
+    ConnectorAuthenticator,
+    get_connector_logger,
+    redact_secret,
+    sanitize_log_context,
 )
+from .client import GrowAImasterClient, GrowAImasterConfigError, GrowWithAiClient
+from .health import build_health_payload, build_website_info, doctor_report
 from .integrations import (
     close_default_stores,
     configure_connector,
@@ -27,6 +25,32 @@ from .integrations import (
     register_growwithai_flask,
 )
 from .media import ConnectorMediaError, assert_safe_public_media_url, download_safe_featured_image
+from .native_schema import (
+    DjangoOrmNativeBlogAdapter,
+    MongoNativeBlogAdapter,
+    SqlAlchemyNativeBlogAdapter,
+    SqliteNativeBlogAdapter,
+    build_and_validate_native_payload,
+    compute_schema_version_hash,
+    score_and_rank_blog_models,
+    suggest_field_mapping,
+)
+from .protocol import (
+    PROTOCOL_ENDPOINTS,
+    SUPPORTED_ARTICLE_STATUSES,
+    ProtocolValidationError,
+    build_protocol_headers,
+    extract_subroute,
+    supported_endpoints_for_prefix,
+    validate_article_payload,
+    validate_patch_payload,
+)
+from .publishing import (
+    ContentPublisher,
+    ValidationResult,
+    validate_content_before_publish,
+    verify_public_url,
+)
 from .router import ConnectorRouter
 from .sanitize import sanitize_html, sanitize_slug
 from .signer import (
@@ -46,28 +70,43 @@ from .signer import (
     verify_request,
 )
 
+__version__ = SDK_VERSION
+
 __all__ = [
+    "__version__",
     "BASE_PATH",
     "CONNECTOR_NAME",
     "LEGACY_BASE_PATH",
     "LEGACY_CONNECTOR_NAME",
+    "PROTOCOL_ENDPOINTS",
     "PROTOCOL_VERSION",
     "SCHEMA_VERSION",
     "SDK_VERSION",
+    "SUPPORTED_ARTICLE_STATUSES",
     "SUPPORTED_BASE_PATHS",
     "ConnectorAuthError",
+    "ConnectorAuthenticator",
     "ConnectorCredentials",
     "ConnectorMediaError",
     "ConnectorRouter",
+    "ContentPublisher",
     "CustomCallbackAdapter",
     "DjangoOrmNativeBlogAdapter",
+    "GrowAImasterClient",
+    "GrowAImasterConfigError",
+    "GrowWithAiClient",
     "MongoNativeBlogAdapter",
+    "ProtocolValidationError",
     "SqlAlchemyNativeBlogAdapter",
     "SqliteConnectorStore",
     "SqliteNativeBlogAdapter",
+    "ValidationResult",
     "assert_safe_public_media_url",
     "build_and_validate_native_payload",
     "build_canonical_string",
+    "build_health_payload",
+    "build_protocol_headers",
+    "build_website_info",
     "close_default_stores",
     "compute_content_sha256",
     "compute_schema_version_hash",
@@ -75,11 +114,15 @@ __all__ = [
     "create_django_urlpatterns",
     "create_fastapi_router",
     "create_flask_blueprint",
+    "doctor_report",
     "download_safe_featured_image",
+    "extract_subroute",
+    "get_connector_logger",
     "get_default_connector",
     "get_default_connector_store",
     "get_published_article_by_slug",
     "list_published_articles",
+    "redact_secret",
     "register_growaimaster",
     "register_growaimaster_fastapi",
     "register_growaimaster_flask",
@@ -87,9 +130,15 @@ __all__ = [
     "register_growwithai_fastapi",
     "register_growwithai_flask",
     "sanitize_html",
+    "sanitize_log_context",
     "sanitize_slug",
     "score_and_rank_blog_models",
     "sign_request",
     "suggest_field_mapping",
+    "supported_endpoints_for_prefix",
+    "validate_article_payload",
+    "validate_content_before_publish",
+    "validate_patch_payload",
+    "verify_public_url",
     "verify_request",
 ]

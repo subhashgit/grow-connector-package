@@ -1,0 +1,106 @@
+name: Publish to PyPI
+
+on:
+  push:
+    tags:
+      - 'v*'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test, Build & Validate Distributions
+    runs-on: ubuntu-latest
+    outputs:
+      package_name: ${{ steps.meta.outputs.package_name }}
+      package_version: ${{ steps.meta.outputs.package_version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate metadata, tag alignment & PyPI availability
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r PKG_NAME PKG_VERSION < <(python - << 'PY'
+          import tomllib
+          with open("pyproject.toml", "rb") as f:
+              data = tomllib.load(f)
+          proj = data["project"]
+          print(proj["name"], proj["version"])
+          PY
+          )
+          echo "package_name=${PKG_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "package_version=${PKG_VERSION}" >> "${GITHUB_OUTPUT}"
+
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            EXPECTED_TAG="v${PKG_VERSION}"
+            if [ "${GITHUB_REF_NAME}" != "${EXPECTED_TAG}" ]; then
+              echo "Tag ${GITHUB_REF_NAME} does not match pyproject.toml version ${EXPECTED_TAG}"
+              exit 1
+            fi
+          fi
+
+          PYPI_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://pypi.org/pypi/${PKG_NAME}/${PKG_VERSION}/json")
+          echo "PyPI status for ${PKG_NAME}==${PKG_VERSION}: HTTP ${PYPI_STATUS}"
+          if [ "${PYPI_STATUS}" = "200" ]; then
+            echo "Version ${PKG_VERSION} already exists on PyPI. Refusing duplicate release."
+            exit 1
+          fi
+
+      - name: Run Python compile & unit tests
+        run: |
+          python -m compileall -q src tests examples
+          python -m unittest discover -s tests -v
+
+      - name: Build wheel & sdist and validate with twine
+        run: |
+          python -m pip install --upgrade pip build twine
+          rm -rf dist build
+          python -m build
+          python -m twine check --strict dist/*
+
+      - name: Verify clean wheel installation & imports
+        run: |
+          python -m venv /tmp/verify-wheel-venv
+          /tmp/verify-wheel-venv/bin/pip install --quiet dist/*.whl
+          /tmp/verify-wheel-venv/bin/python -c "import growaimaster_connector, growwithai_connector; assert growaimaster_connector.__version__ == '${{ steps.meta.outputs.package_version }}' and growwithai_connector.SDK_VERSION == '${{ steps.meta.outputs.package_version }}'"
+          rm -rf /tmp/verify-wheel-venv
+
+      - name: Upload built distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish to PyPI via Trusted Publishing
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/${{ needs.build.outputs.package_name }}
+    permissions:
+      id-token: write
+    steps:
+      - name: Download built distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist
+
+      - name: Publish package distributions to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist

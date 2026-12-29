@@ -11,7 +11,7 @@ from typing import Dict, List, Mapping, Optional, Protocol
 
 PROTOCOL_VERSION = "1.0"
 SCHEMA_VERSION = "2026-01"
-SDK_VERSION = "2.0.0"
+SDK_VERSION = "1.0.0"
 BASE_PATH = "/api/growaimaster/v1"
 LEGACY_BASE_PATH = "/api/growwithai/v1"
 SUPPORTED_BASE_PATHS = (BASE_PATH, LEGACY_BASE_PATH)

@@ -2,7 +2,7 @@
 
 Official multi-language SDKs, protocol specification, conformance testing harness, and framework reference applications implementing **GrowAImaster Website Publishing Protocol v1** (`/api/growaimaster/v1` primary, with full backward compatibility for `/api/growwithai/v1`).
 
-## Packages (`v2.0.0`)
+## Packages
 
 | Package | Legacy Package | Directory | Ecosystem | Version |
 |---|---|---|---|---|
@@ -11,7 +11,7 @@ Official multi-language SDKs, protocol specification, conformance testing harnes
 | `@growaimaster/website-connector-protocol` | `@growwithai/website-connector-protocol` | `packages/website-connector-protocol/` | npm (Node/TS) | `2.0.0` |
 | `@growaimaster/website-connector-testing` | `@growwithai/website-connector-testing` | `packages/website-connector-testing/` | npm (Node/TS) | `2.0.0` |
 | `growaimaster/website-connector` | `growwithai/website-connector` | `packages/website-connector-php/` | Composer / PHP | `2.0.0` |
-| `growaimaster-website-connector` | `growwithai-website-connector` | `packages/website-connector-python/` | PyPI / Python | `2.0.0` |
+| `growaimaster-website-connector` | `growwithai-website-connector` | `packages/website-connector-python/` | PyPI / Python | `1.0.0` |
 
 ## Zero-Downtime Migration from `@growwithai/*`
 
@@ -39,8 +39,9 @@ npx @growaimaster/website-connector init
 composer require growaimaster/website-connector
 ```
 
-### Python / FastAPI / Flask / Django
+### Python / FastAPI / Flask / Django (`1.0.0`, `import growaimaster_connector`)
 ```bash
+pip install growaimaster-website-connector
 pip install "growaimaster-website-connector[fastapi]"
 pip install "growaimaster-website-connector[flask]"
 pip install "growaimaster-website-connector[django]"

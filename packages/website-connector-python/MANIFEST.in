@@ -1,0 +1,9 @@
+include LICENSE
+include README.md
+include CHANGELOG.md
+include SECURITY.md
+include pyproject.toml
+include src/growaimaster_connector/py.typed
+include src/growwithai_connector/py.typed
+recursive-include tests *.py *.json
+recursive-include examples *.py
